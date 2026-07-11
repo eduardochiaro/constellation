@@ -63,7 +63,6 @@ static DateFormatType s_top_module_format = DATE_FORMAT_WEEKDAY;
 static DateFormatType s_bottom_module_format = DATE_FORMAT_MONTH_DAY;
 static int s_step_goal = 8000;
 static int s_style_logo = 1;
-static bool s_tracker_use_line = false;
 static bool s_show_moon_view = true;
 static bool s_show_weather = true;
 static int s_weather_scale = 1;
@@ -272,6 +271,22 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 }
 
 static void accel_tap_handler(AccelAxisType axis, int32_t direction) {
+  if (s_show_moon_view) {
+    moon_view_module_show();
+  }
+}
+static void touch_handler(const TouchEvent *event, void *context) {
+  switch (event->type) {
+    case TouchEvent_Touchdown:
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "Touchdown at %d, %d", event->x, event->y);
+      break;
+    case TouchEvent_PositionUpdate:
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "Move to %d, %d", event->x, event->y);
+      break;
+    case TouchEvent_Liftoff:
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "Liftoff at %d, %d", event->x, event->y);
+      break;
+  }
   if (s_show_moon_view) {
     moon_view_module_show();
   }
@@ -723,13 +738,18 @@ static void prv_init(void) {
   
   // Subscribe to services — use SECOND_UNIT only when second ticker is enabled
   tick_timer_service_subscribe(s_show_second_ticker && s_show_clock_analog ? SECOND_UNIT : MINUTE_UNIT, tick_handler);
-  accel_tap_service_subscribe(accel_tap_handler);
   
   // Modules handle their own subscriptions
   battery_module_subscribe();
   if (s_show_step_tracker) {
     step_tracker_module_subscribe();
   }
+
+
+  if (touch_service_is_enabled()) {
+    touch_service_subscribe(touch_handler, NULL);
+  }
+  accel_tap_service_subscribe(accel_tap_handler);
   
   // Set up app message for config communication
   app_message_register_inbox_received(inbox_received_handler);
@@ -740,6 +760,9 @@ static void prv_deinit(void) {
   // Unsubscribe from services
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
+  if (touch_service_is_enabled()) {
+    touch_service_unsubscribe();
+  }
   
   // Modules handle their own unsubscriptions
   battery_module_unsubscribe();
