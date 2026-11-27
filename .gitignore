@@ -16,3 +16,11 @@ standard-edition/resources/weather
 
 chronomark-edition/resources/splash_logos
 standard-edition/resources/splash_logos
+
+chronomark-edition/resources/fonts
+standard-edition/resources/fonts
+
+chronomark-edition/src/pkjs
+standard-edition/src/pkjs
+.impeccable/config.json
+/.claude

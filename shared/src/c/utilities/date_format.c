@@ -64,13 +64,19 @@ void format_date_string(char *buffer, size_t buffer_size, struct tm *tick_time, 
       break;
       
     case DATE_FORMAT_STEP_COUNT:
-      // Step count
-      snprintf(buffer, buffer_size, "%d", step_count);
+      // Step count; negative when health is unavailable (utilities/health.h)
+      if (step_count < 0) {
+        snprintf(buffer, buffer_size, "--");
+      } else {
+        snprintf(buffer, buffer_size, "%d", step_count);
+      }
       break;
-      
+
     case DATE_FORMAT_DISTANCE:
-      // Distance walked
-      if (use_miles) {
+      // Distance walked; negative when health is unavailable
+      if (distance_walked < 0) {
+        snprintf(buffer, buffer_size, use_miles ? "-- MI" : "-- KM");
+      } else if (use_miles) {
         // Convert meters to miles (1 mile = 1609.34m)
         int feet = (distance_walked * 3281) / 1000; // meters to feet*10 / 10
         if (feet >= 52800) { // >= 1 mile in feet (5280 * 10)

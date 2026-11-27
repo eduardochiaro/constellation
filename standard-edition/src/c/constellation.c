@@ -6,6 +6,8 @@
 #include "shared_modules/splash_logo_module.h"
 #include "modules/moon_view_module.h"
 #include "utilities/weather.h"
+#include "utilities/ftext.h"
+#include "utilities/health.h"
 #include "shared_modules/weather_display_module.h"
 
 // ============================================================================
@@ -14,6 +16,7 @@
 
 #define SECONDS_INDICATOR_SIZE 4
 #define SPLASH_DURATION_MS 2000
+#define TIME_PX 20  // cap height of the time digits
 
 // ============================================================================
 // GLOBAL STATE - Windows and Layers
@@ -22,7 +25,7 @@
 static Window *s_window;
 
 // Text layers (central elements only)
-static TextLayer *s_time_layer;
+static Layer *s_time_layer;
 
 // Custom drawing layers
 static Layer *s_canvas_layer;
@@ -275,12 +278,12 @@ static void update_time() {
   
   int distance_walked = 0;
 #if defined(PBL_HEALTH)
-  distance_walked = (int)health_service_sum_today(HealthMetricWalkedDistanceMeters);
+  distance_walked = health_sum_today(HealthMetricWalkedDistanceMeters);
 #endif
   
   int heart_rate = 0;
 #if defined(PBL_HEALTH)
-  heart_rate = (int)health_service_peek_current_value(HealthMetricHeartRateBPM);
+  heart_rate = health_peek(HealthMetricHeartRateBPM);
 #endif
   
   top_module_update(tick_time, s_top_module_format, step_count, distance_walked, s_use_miles, heart_rate);
@@ -289,7 +292,7 @@ static void update_time() {
   // Update time
   static char time_buffer[8];
   strftime(time_buffer, sizeof(time_buffer), clock_is_24h_style() ? "%H:%M" : "%I:%M", tick_time);
-  text_layer_set_text(s_time_layer, time_buffer);
+  ftext_layer_set_text(s_time_layer, time_buffer);
   s_current_second = tick_time->tm_sec;
   
   // Update AM/PM indicator only on hour change
@@ -348,20 +351,18 @@ static void load_watchface_ui(void *data) {
   splash_logo_cleanup();
   
   // Create time text layer (central element)
-  // Position depends on 24h format (centered when 24h, offset when 12h for AM/PM)
-  int time_width = clock_is_24h_style() ? bounds.size.w : (bounds.size.w - 20);
-  s_time_layer = text_layer_create(GRect(0, bounds.size.h / 2 - 22, time_width, 32));
+  // Centered when 24h; when 12h, right-aligned just left of the AM/PM column
+  bool is_24h = clock_is_24h_style();
+  int time_width = is_24h ? bounds.size.w : (bounds.size.w / 2 + 27);
+  s_time_layer = ftext_layer_create(GRect(0, bounds.size.h / 2 - 22, time_width, 32), TIME_PX,
+                                    is_24h ? GTextAlignmentCenter : GTextAlignmentRight);
   if (s_time_layer) {
-    text_layer_set_background_color(s_time_layer, GColorClear);
-    text_layer_set_text_color(s_time_layer, GColorWhite);
-    text_layer_set_font(s_time_layer, fonts_get_system_font(FONT_KEY_LECO_28_LIGHT_NUMBERS));
-    text_layer_set_text_alignment(s_time_layer, GTextAlignmentCenter);
-    layer_add_child(window_layer, text_layer_get_layer(s_time_layer));
+    layer_add_child(window_layer, s_time_layer);
   }
   
   // Create AM/PM indicator layer (only visible in 12h format)
   if (!clock_is_24h_style()) {
-    s_ampm_layer = layer_create(GRect(bounds.size.w / 2 + 30, bounds.size.h / 2 - 15, 18, 22));
+    s_ampm_layer = layer_create(GRect(bounds.size.w / 2 + 30, bounds.size.h / 2 - 17, 18, 22));  // centered on the digits
     if (s_ampm_layer) {
       layer_set_update_proc(s_ampm_layer, ampm_update_proc);
       layer_add_child(window_layer, s_ampm_layer);
@@ -388,7 +389,7 @@ static void load_watchface_ui(void *data) {
   weather_display_module_init(window, bounds, -65);
   weather_display_module_set_visible(s_show_weather);
   top_module_init(window, bounds, -40, RESOURCE_ID_WALKING_IMAGE, -35);
-  bottom_module_init(window, bounds, 8, RESOURCE_ID_WALKING_IMAGE, 13);
+  bottom_module_init(window, bounds, 4, RESOURCE_ID_WALKING_IMAGE, 9);
   battery_module_init(window, bounds, bounds.size.h / 2 + 8 + 24 + 5 - 2);
   
   if (s_show_step_tracker) {
@@ -407,7 +408,7 @@ static void load_watchface_ui(void *data) {
 static void prv_window_unload(Window *window) {
   // Destroy central text layers
   if (s_time_layer) {
-    text_layer_destroy(s_time_layer);
+    ftext_layer_destroy(s_time_layer);
     s_time_layer = NULL;
   }
   
@@ -647,6 +648,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
 // ============================================================================
 
 static void prv_init(void) {
+  ftext_init();
   // Load user settings
   load_settings();
   
@@ -725,6 +727,7 @@ static void prv_deinit(void) {
     gbitmap_destroy(s_pm_inactive_bitmap);
     s_pm_inactive_bitmap = NULL;
   }
+  ftext_deinit();
 }
 
 // ============================================================================

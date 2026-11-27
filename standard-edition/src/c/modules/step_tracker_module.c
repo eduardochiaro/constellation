@@ -1,4 +1,5 @@
 #include "step_tracker_module.h"
+#include "../utilities/health.h"
 
 static BitmapLayer *s_walk_layer = NULL;
 static BitmapLayer *s_flag_layer = NULL;
@@ -19,7 +20,7 @@ static void health_handler(HealthEventType event, void *context) {
     if (now - s_last_health_update < 60) return;
     s_last_health_update = now;
 
-    int new_count = (int)health_service_sum_today(HealthMetricStepCount);
+    int new_count = health_sum_today(HealthMetricStepCount);
     // Only redraw if step count changed meaningfully (by at least 50 steps)
     // to avoid excessive redraws during active movement
     if (new_count - s_last_health_step_count >= 50 || new_count < s_last_health_step_count) {
@@ -75,7 +76,7 @@ void step_tracker_module_init(Window *window, GRect bounds, Layer *canvas_layer)
   
   // Initialize step count
 #if defined(PBL_HEALTH)
-  s_step_count = (int)health_service_sum_today(HealthMetricStepCount);
+  s_step_count = health_sum_today(HealthMetricStepCount);
 #endif
 }
 
@@ -148,7 +149,7 @@ void step_tracker_module_draw(Layer *layer, GContext *ctx, GRect bounds, int rad
 
 void step_tracker_module_update(void) {
 #if defined(PBL_HEALTH)
-  s_step_count = (int)health_service_sum_today(HealthMetricStepCount);
+  s_step_count = health_sum_today(HealthMetricStepCount);
 #endif
   if (s_parent_canvas_layer) {
     layer_mark_dirty(s_parent_canvas_layer);
@@ -169,7 +170,7 @@ int step_tracker_module_get_count(void) {
 void step_tracker_module_subscribe(void) {
 #if defined(PBL_HEALTH)
   health_service_events_subscribe(health_handler, NULL);
-  s_step_count = (int)health_service_sum_today(HealthMetricStepCount);
+  s_step_count = health_sum_today(HealthMetricStepCount);
 #endif
 }
 

@@ -1,6 +1,8 @@
 #include <pebble.h>
 #include "views/moon_view.h"
 #include "utilities/weather.h"
+#include "utilities/ftext.h"
+#include "utilities/health.h"
 #include "shared_modules/top_module.h"
 #include "shared_modules/bottom_module.h"
 #include "shared_modules/battery_module.h"
@@ -16,6 +18,7 @@
 
 #define SECONDS_INDICATOR_SIZE 4
 #define SPLASH_DURATION_MS 2000
+#define TIME_PX 20  // cap height of the time digits
 
 // ============================================================================
 // GLOBAL STATE - Windows and Layers
@@ -24,7 +27,7 @@
 static Window *s_window;
 
 // Text layers (central elements only)
-static TextLayer *s_time_layer;
+static Layer *s_time_layer;
 
 // Custom drawing layers
 static Layer *s_canvas_layer;
@@ -63,7 +66,6 @@ static DateFormatType s_top_module_format = DATE_FORMAT_WEEKDAY;
 static DateFormatType s_bottom_module_format = DATE_FORMAT_MONTH_DAY;
 static int s_step_goal = 8000;
 static int s_style_logo = 1;
-static bool s_tracker_use_line = false;
 static bool s_show_moon_view = true;
 static bool s_show_weather = true;
 static int s_weather_scale = 1;
@@ -238,7 +240,7 @@ static void update_time() {
   
   int distance_walked = 0;
 #if defined(PBL_HEALTH)
-  distance_walked = (int)health_service_sum_today(HealthMetricWalkedDistanceMeters);
+  distance_walked = health_sum_today(HealthMetricWalkedDistanceMeters);
 #endif
   
   top_module_update(tick_time, s_top_module_format, step_count, distance_walked, s_use_miles, 0);
@@ -247,7 +249,7 @@ static void update_time() {
   // Update time
   static char time_buffer[8];
   strftime(time_buffer, sizeof(time_buffer), check_if_24h() ? "%H:%M" : "%I:%M", tick_time);
-  text_layer_set_text(s_time_layer, time_buffer);
+  ftext_layer_set_text(s_time_layer, time_buffer);
   s_current_second = tick_time->tm_sec;
   s_current_minute = tick_time->tm_min;
   s_current_hour = tick_time->tm_hour;
@@ -272,6 +274,22 @@ static void tick_handler(struct tm *tick_time, TimeUnits units_changed) {
 }
 
 static void accel_tap_handler(AccelAxisType axis, int32_t direction) {
+  if (s_show_moon_view) {
+    moon_view_module_show();
+  }
+}
+static void touch_handler(const TouchEvent *event, void *context) {
+  switch (event->type) {
+    case TouchEvent_Touchdown:
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "Touchdown at %d, %d", event->x, event->y);
+      break;
+    case TouchEvent_PositionUpdate:
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "Move to %d, %d", event->x, event->y);
+      break;
+    case TouchEvent_Liftoff:
+      APP_LOG(APP_LOG_LEVEL_DEBUG, "Liftoff at %d, %d", event->x, event->y);
+      break;
+  }
   if (s_show_moon_view) {
     moon_view_module_show();
   }
@@ -314,21 +332,22 @@ static void apply_center_logo(Window *window) {
 
   if (!s_use_center_logo || s_center_logo_style < 1 || s_center_logo_style > SPLASH_LOGO_COUNT) {
     // Show normal center components
-    if (s_time_layer) layer_set_hidden(text_layer_get_layer(s_time_layer), false);
+    if (s_time_layer) layer_set_hidden(s_time_layer, false);
     if (s_ampm_layer) layer_set_hidden(s_ampm_layer, false);
     top_module_deinit();
     top_module_init(window, layer_get_bounds(window_get_root_layer(window)), -36, RESOURCE_ID_WALKING_SMALL_IMAGE, -33);
     bottom_module_deinit();
-    bottom_module_init(window, layer_get_bounds(window_get_root_layer(window)), 12, RESOURCE_ID_WALKING_SMALL_IMAGE, 18);
+    bottom_module_init(window, layer_get_bounds(window_get_root_layer(window)), 8, RESOURCE_ID_WALKING_SMALL_IMAGE, 14);
     battery_module_deinit();
     battery_module_init(window, layer_get_bounds(window_get_root_layer(window)),
                         layer_get_bounds(window_get_root_layer(window)).size.h / 2 + 8 + 28 + 5 - 2);
     battery_module_subscribe();
+    update_time();  // the re-created modules start empty
     return;
   }
 
   // Hide center components
-  if (s_time_layer) layer_set_hidden(text_layer_get_layer(s_time_layer), true);
+  if (s_time_layer) layer_set_hidden(s_time_layer, true);
   if (s_ampm_layer) layer_set_hidden(s_ampm_layer, true);
   top_module_deinit();
   bottom_module_deinit();
@@ -366,19 +385,18 @@ static void load_watchface_ui(void *data) {
   
   // Create time text layer (central element)
   // Position depends on 24h format (centered when 24h, offset when 12h for AM/PM)
-  int time_width = check_if_24h() ? bounds.size.w : (bounds.size.w - 20);
-  s_time_layer = text_layer_create(GRect(0, bounds.size.h / 2 - 20, time_width, 36));
+  // Centered when 24h; when 12h, right-aligned just left of the AM/PM column
+  bool is_24h = check_if_24h();
+  int time_width = is_24h ? bounds.size.w : (bounds.size.w / 2 + 33);
+  s_time_layer = ftext_layer_create(GRect(0, bounds.size.h / 2 - 20, time_width, 36), TIME_PX,
+                                    is_24h ? GTextAlignmentCenter : GTextAlignmentRight);
   if (s_time_layer) {
-    text_layer_set_background_color(s_time_layer, GColorClear);
-    text_layer_set_text_color(s_time_layer, GColorWhite);
-    text_layer_set_font(s_time_layer, fonts_get_system_font(FONT_KEY_LECO_32_BOLD_NUMBERS));
-    text_layer_set_text_alignment(s_time_layer, GTextAlignmentCenter);
-    layer_add_child(window_layer, text_layer_get_layer(s_time_layer));
+    layer_add_child(window_layer, s_time_layer);
   }
   
   // Create AM/PM indicator layer (only visible in 12h format)
   if (!check_if_24h()) {
-    s_ampm_layer = layer_create(GRect(bounds.size.w / 2 + 36, bounds.size.h / 2 - 10, 18, 22));
+    s_ampm_layer = layer_create(GRect(bounds.size.w / 2 + 36, bounds.size.h / 2 - 13, 18, 22));  // centered on the digits
     if (s_ampm_layer) {
       layer_set_update_proc(s_ampm_layer, ampm_update_proc);
       layer_add_child(window_layer, s_ampm_layer);
@@ -405,7 +423,7 @@ static void load_watchface_ui(void *data) {
   weather_display_module_init(window, bounds, -92);
   weather_display_module_set_visible(s_show_weather);
   top_module_init(window, bounds, -36, RESOURCE_ID_WALKING_SMALL_IMAGE, -33);
-  bottom_module_init(window, bounds, 12, RESOURCE_ID_WALKING_SMALL_IMAGE, 18);
+  bottom_module_init(window, bounds, 8, RESOURCE_ID_WALKING_SMALL_IMAGE, 14);
   battery_module_init(window, bounds, bounds.size.h / 2 + 8 + 28 + 5 - 2);
   
   if (s_show_step_tracker) {
@@ -430,7 +448,7 @@ static void prv_window_unload(Window *window) {
 
   // Destroy central text layers
   if (s_time_layer) {
-    text_layer_destroy(s_time_layer);
+    ftext_layer_destroy(s_time_layer);
     s_time_layer = NULL;
   }
   
@@ -694,6 +712,7 @@ static void inbox_received_handler(DictionaryIterator *iter, void *context) {
 // ============================================================================
 
 static void prv_init(void) {
+  ftext_init();
   // Load user settings
   load_settings();
   
@@ -723,13 +742,18 @@ static void prv_init(void) {
   
   // Subscribe to services — use SECOND_UNIT only when second ticker is enabled
   tick_timer_service_subscribe(s_show_second_ticker && s_show_clock_analog ? SECOND_UNIT : MINUTE_UNIT, tick_handler);
-  accel_tap_service_subscribe(accel_tap_handler);
   
   // Modules handle their own subscriptions
   battery_module_subscribe();
   if (s_show_step_tracker) {
     step_tracker_module_subscribe();
   }
+
+
+  if (touch_service_is_enabled()) {
+    touch_service_subscribe(touch_handler, NULL);
+  }
+  accel_tap_service_subscribe(accel_tap_handler);
   
   // Set up app message for config communication
   app_message_register_inbox_received(inbox_received_handler);
@@ -740,6 +764,9 @@ static void prv_deinit(void) {
   // Unsubscribe from services
   tick_timer_service_unsubscribe();
   accel_tap_service_unsubscribe();
+  if (touch_service_is_enabled()) {
+    touch_service_unsubscribe();
+  }
   
   // Modules handle their own unsubscriptions
   battery_module_unsubscribe();
@@ -772,6 +799,7 @@ static void prv_deinit(void) {
     gbitmap_destroy(s_pm_inactive_bitmap);
     s_pm_inactive_bitmap = NULL;
   }
+  ftext_deinit();
 }
 
 // ============================================================================

@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Constellation</title>
+<style>
+	/* The url()s are inlined as data: URIs by shared/scripts/inline-config.mjs */
+	@font-face { font-family: Oxanium; font-weight: 400; src: url("../../resources/fonts/oxanium-regular.woff2") format("woff2"); }
+	@font-face { font-family: Oxanium; font-weight: 600; src: url("../../resources/fonts/oxanium-semibold.woff2") format("woff2"); }
+
+	:root {
+		color-scheme: dark;
+		--ground: #0b1820;
+		--ink: #e6ecee;
+		--soft: #a7b5bc;
+		--dim: #74858e;
+		--rule: rgba(230, 236, 238, .22);
+		--rule-strong: rgba(230, 236, 238, .62);
+		--tile: rgba(230, 236, 238, .035);
+		--tile-edge: rgba(230, 236, 238, .16);
+		--on-ink: #0b1820;
+		--orbit: 232px;
+	}
+	* { box-sizing: border-box; touch-action: manipulation; }  /* no double-tap zoom on fast taps (iOS ignores user-scalable=no) */
+	[hidden] { display: none !important; }
+	html { background: var(--ground); }
+	body {
+		margin: 0;
+		min-height: 100vh;
+		padding-bottom: 88px;
+		color: var(--ink);
+		background:
+			radial-gradient(110% 60% at 50% 26%, #173341 0%, rgba(23, 51, 65, 0) 70%),
+			linear-gradient(180deg, #0f212b 0%, #0a161d 60%, #08131a 100%) fixed;
+		font: 15px/1.35 Oxanium, "Segoe UI", system-ui, sans-serif;
+		letter-spacing: .04em;
+		-webkit-tap-highlight-color: transparent;
+		-webkit-font-smoothing: antialiased;
+	}
+	button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; letter-spacing: inherit; }
+	button:focus-visible, input:focus-visible { outline: 1px solid var(--ink); outline-offset: 3px; }
+	.wrap { max-width: 30rem; margin: 0 auto; }
+
+	/* Header: the game's top bar, brand left, "level" right */
+	.top { display: flex; justify-content: space-between; align-items: flex-end; padding: 20px 16px 12px; }
+	.brand { font-weight: 600; font-size: 13px; letter-spacing: .24em; text-transform: uppercase; }
+	.brand::before { content: "\2726"; margin-right: 8px; font-size: 11px; color: var(--soft); }
+	.rank { text-align: right; font-size: 11px; letter-spacing: .16em; text-transform: uppercase; color: var(--soft); }
+	.rank b { display: block; font-weight: 600; font-size: 12px; color: var(--ink); }
+
+	/* Tabs: the selected one is a solid plate, as in the game menus */
+	.tabs { display: flex; gap: 2px; padding: 0 12px; border-bottom: 1px solid var(--rule); }
+	.tabs button {
+		flex: 1; padding: 9px 0 8px;
+		font-weight: 600; font-size: 12px; letter-spacing: .14em; text-transform: uppercase;
+		color: var(--soft);
+	}
+	.tabs button[aria-selected="true"] { background: var(--ink); color: var(--on-ink); }
+
+	/* Stage: the watch inside a thin orbit, a hairline through it */
+	.stage { position: relative; display: grid; justify-items: center; padding: 22px 0 6px; }
+	.stage::before, .stage::after {
+		content: ""; position: absolute; top: calc(22px + var(--orbit) / 2); height: 1px;
+		width: calc(50% - var(--orbit) / 2); background: var(--rule);
+	}
+	.stage::before { left: 0; }
+	.stage::after { right: 0; }
+	.orbit {
+		position: relative; width: var(--orbit); height: var(--orbit);
+		border: 1px solid var(--rule-strong); border-radius: 50%;
+		display: grid; place-items: center;
+	}
+	.orbit i { position: absolute; width: 5px; height: 5px; margin: -2.5px 0 0 -2.5px; border-radius: 50%; background: var(--ink); }
+	/* four studs at 45 degrees: 50% +- 35.36% of the diameter */
+	.orbit i:nth-child(1) { left: 14.64%; top: 14.64%; }
+	.orbit i:nth-child(2) { left: 85.36%; top: 14.64%; }
+	.orbit i:nth-child(3) { left: 14.64%; top: 85.36%; }
+	.orbit i:nth-child(4) { left: 85.36%; top: 85.36%; }
+	#preview { display: block; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, .55)); }
+	.caption { margin: 14px 16px 0; text-align: center; }
+	.caption b { display: block; font-weight: 600; font-size: 15px; letter-spacing: .14em; text-transform: uppercase; }
+	.caption span { display: block; margin-top: 3px; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--soft); letter-spacing: 0; }
+
+	/* Groups and rows: label left, value right, hairline under each */
+	.group { margin: 26px 16px 0; }
+	.group h2 {
+		display: flex; justify-content: space-between; margin: 0; padding-bottom: 7px;
+		font-weight: 600; font-size: 13px; letter-spacing: .16em; text-transform: uppercase;
+		border-bottom: 1px solid var(--rule-strong);
+	}
+	.row {
+		display: flex; align-items: center; justify-content: space-between; gap: 14px;
+		width: 100%; min-height: 50px; padding: 9px 0; text-align: left;
+		border-bottom: 1px solid var(--rule);
+		transition: opacity .15s;
+	}
+	.row.off { opacity: .35; pointer-events: none; }
+	.label { font-size: 14px; letter-spacing: .07em; text-transform: uppercase; }
+	.note { display: block; margin-top: 3px; font: 13px/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--dim); letter-spacing: 0; text-transform: none; }
+
+	/* ON / OFF plate pair */
+	.seg { display: flex; flex: none; border: 1px solid var(--tile-edge); }
+	.seg span { padding: 5px 9px; font-weight: 600; font-size: 11px; letter-spacing: .16em; color: var(--dim); }
+	.row[aria-checked="true"] .seg span:first-child,
+	.row[aria-checked="false"] .seg span:last-child { background: var(--ink); color: var(--on-ink); }
+
+	/* < VALUE > selector */
+	.cycle { display: flex; align-items: center; flex: none; }
+	.cycle button { width: 32px; height: 36px; font-size: 18px; color: var(--soft); }
+	.cycle output { min-width: 112px; text-align: center; font-weight: 600; font-size: 13px; letter-spacing: .1em; text-transform: uppercase; }
+
+	/* Step goal: value selector over a thin bar */
+	.goal { display: block; }
+	.goal .head { display: flex; align-items: center; justify-content: space-between; }
+	input[type=range] { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 26px; margin: 4px 0 0; background: transparent; }
+	input[type=range]::-webkit-slider-runnable-track { height: 2px; background: linear-gradient(90deg, var(--ink) var(--p), var(--rule) var(--p)); }
+	input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 16px; margin-top: -7px; background: var(--ink); border: 0; }
+	input[type=range]::-moz-range-track { height: 2px; background: linear-gradient(90deg, var(--ink) var(--p), var(--rule) var(--p)); }
+	input[type=range]::-moz-range-thumb { width: 4px; height: 16px; background: var(--ink); border: 0; border-radius: 0; }
+	.scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--dim); letter-spacing: .1em; }
+
+	/* Emblem tiles, like inventory slots */
+	.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px 0 14px; border-bottom: 1px solid var(--rule); transition: opacity .15s; }
+	.tiles.off { opacity: .35; pointer-events: none; }
+	.tile {
+		position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px;
+		aspect-ratio: 1 / 1.1; padding: 10px 4px 8px;
+		background: var(--tile); border: 1px solid var(--tile-edge);
+	}
+	.tile img { width: 54%; height: auto; }
+	.tile .empty { width: 54%; aspect-ratio: 1; border: 1px dashed var(--tile-edge); border-radius: 50%; }
+	.tile small { font-weight: 600; font-size: 9.5px; letter-spacing: .1em; text-transform: uppercase; color: var(--soft); text-align: center; line-height: 1.25; }
+	.tile[aria-checked="true"] { background: rgba(230, 236, 238, .1); border-color: var(--ink); }
+	.tile[aria-checked="true"]::before { content: ""; position: absolute; left: -1px; top: -1px; bottom: -1px; width: 3px; background: var(--ink); }
+	.tile[aria-checked="true"] small { color: var(--ink); }
+
+	/* Button hints along the bottom */
+	.hints {
+		position: fixed; left: 0; right: 0; bottom: 0;
+		padding: 22px 16px calc(14px + env(safe-area-inset-bottom));
+		background: linear-gradient(180deg, rgba(8, 19, 26, 0) 0%, rgba(8, 19, 26, .94) 40%);
+	}
+	.hints .wrap { display: flex; gap: 18px; justify-content: flex-end; align-items: center; }
+	.hints button { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 12px; letter-spacing: .14em; text-transform: uppercase; }
+	.hints #defaults { margin-right: auto; color: var(--soft); }
+	.key { display: grid; place-items: center; width: 26px; height: 26px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 12px; letter-spacing: 0; }
+	#save .key { background: var(--ink); color: var(--on-ink); border-color: var(--ink); }
+</style>
+</head>
+<body>
+<header class="top wrap">
+	<div class="brand">Constellation</div>
+	<div class="rank"><span id="platform"></span><b id="edition"></b></div>
+</header>
+<nav class="tabs wrap" id="tabs" role="tablist"></nav>
+<section class="stage wrap">
+	<div class="orbit"><i></i><i></i><i></i><i></i><svg id="preview" role="img" aria-label="Watchface preview"></svg></div>
+</section>
+<div class="caption wrap"><b id="caption-title"></b><span id="caption-text"></span></div>
+<main class="wrap" id="panels"></main>
+<footer class="hints">
+	<div class="wrap">
+		<button id="defaults" type="button"><span class="key">X</span>Defaults</button>
+		<button id="cancel" type="button"><span class="key">B</span>Cancel</button>
+		<button id="save" type="button"><span class="key">A</span>Save</button>
+	</div>
+</footer>
+<script>
+var STATE = null; //$$STATE$$
+var LOGOS = null; //$$LOGOS$$
+</script>
+<script src="settings.js"></script>
+<script src="config.js"></script>
+</body>
+</html>

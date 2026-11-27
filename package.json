@@ -1,0 +1,13 @@
+{
+  "name": "constellation-tools",
+  "private": true,
+  "scripts": {
+    "font": "node shared/scripts/gen-svg-font.js --slash-zero shared/resources/fonts/Oxanium-SemiBold.ttf shared/resources/fonts/oxanium.svg oxanium \" %+,-./0123456789:°ABCDEFGHIJKLMNOPQRSTUVWXYZÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÑÒÓÔÕÖØÙÚÛÜßàáâãäåæçèéêëìíîïñòóôõöøùúûüŒœ\" && fctx-compiler shared/resources/fonts/oxanium.svg && mv oxanium.ffont shared/resources/fonts/oxanium.ffont",
+    "page": "node shared/scripts/inline-config.mjs",
+    "test": "node shared/scripts/inline-config.mjs && node shared/test/settings.test.js"
+  },
+  "devDependencies": {
+    "opentype.js": "^2.0.0",
+    "pebble-fctx-compiler": "^1.2.2"
+  }
+}

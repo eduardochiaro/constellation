@@ -3,10 +3,11 @@
 #include "../utilities/weather.h"
 #include "step_tracker_module.h" // for STEP_TRACK_WIDTH, STEP_TRACK_MARGIN
 #include "../utilities/date_format.h"
+#include "../utilities/ftext.h"
 
 static Window *s_moon_window = NULL;
-static TextLayer *s_sunrise_text_layer = NULL;
-static TextLayer *s_sunset_text_layer = NULL;
+static Layer *s_sunrise_text_layer = NULL;
+static Layer *s_sunset_text_layer = NULL;
 static Layer *s_sun_canvas_layer = NULL;
 static bool s_use_line_style = false;
 static GBitmap *bitmap_moon_background = NULL;
@@ -69,14 +70,10 @@ static void moon_view_timer_callback(void *data) {
   moon_view_module_hide();
 }
 
-static TextLayer *create_info_text_layer(Layer *parent, GRect frame, const char *text) {
-  TextLayer *layer = text_layer_create(frame);
-  text_layer_set_background_color(layer, GColorClear);
-  text_layer_set_text_color(layer, GColorWhite);
-  text_layer_set_font(layer, fonts_get_system_font(FONT_KEY_GOTHIC_14_BOLD));
-  text_layer_set_text_alignment(layer, GTextAlignmentCenter);
-  text_layer_set_text(layer, text);
-  layer_add_child(parent, text_layer_get_layer(layer));
+static Layer *create_info_text_layer(Layer *parent, GRect frame, const char *text) {
+  Layer *layer = ftext_layer_create(frame, FTEXT_SMALL_PX, GTextAlignmentCenter);
+  ftext_layer_set_text(layer, text);
+  layer_add_child(parent, layer);
   return layer;
 }
 
@@ -125,8 +122,8 @@ static void moon_window_load(Window *window) {
     }
   }
 
-  s_sunrise_text_layer = create_info_text_layer(window_layer, GRect(0, PBL_IF_ROUND_ELSE(10,5), bounds.size.w, 50), sunrise_buf);
-  s_sunset_text_layer = create_info_text_layer(window_layer, GRect(0, PBL_IF_ROUND_ELSE(25,20), bounds.size.w, 50), sunset_buf);
+  s_sunrise_text_layer = create_info_text_layer(window_layer, GRect(0, PBL_IF_ROUND_ELSE(10,5), bounds.size.w, 18), sunrise_buf);
+  s_sunset_text_layer = create_info_text_layer(window_layer, GRect(0, PBL_IF_ROUND_ELSE(25,20), bounds.size.w, 18), sunset_buf);
 
   // Moon phase bitmaps
   s_bg_bitmap_layer = create_centered_bitmap_layer(window_layer, bitmap_moon_background, bounds);
@@ -162,11 +159,11 @@ static void moon_window_unload(Window *window) {
     s_sun_canvas_layer = NULL;
   }
   if (s_sunrise_text_layer) {
-    text_layer_destroy(s_sunrise_text_layer);
+    ftext_layer_destroy(s_sunrise_text_layer);
     s_sunrise_text_layer = NULL;
   }
   if (s_sunset_text_layer) {
-    text_layer_destroy(s_sunset_text_layer);
+    ftext_layer_destroy(s_sunset_text_layer);
     s_sunset_text_layer = NULL;
   }
 }

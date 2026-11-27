@@ -1,10 +1,11 @@
 #include "weather_display_module.h"
 #include "../utilities/weather.h"
 #include "../utilities/date_format.h"
+#include "../utilities/ftext.h"
 
 #define WEATHER_ICON_SIZE 15
 
-static TextLayer *s_weather_layer = NULL;
+static Layer *s_weather_layer = NULL;
 static BitmapLayer *s_icon_layer = NULL;
 static GBitmap *s_icon_bitmap = NULL;
 static char s_weather_buffer[12];
@@ -24,13 +25,9 @@ void weather_display_module_init(Window *window, GRect bounds, int weather_y_off
   s_center_y = bounds.size.h / 2 + weather_y_offset;
 
   // Temperature text — right of center, leaves room for icon on the left
-  s_weather_layer = text_layer_create(GRect(0, s_center_y, s_center_x, 24));
+  s_weather_layer = ftext_layer_create(GRect(0, s_center_y, s_center_x, 24), FTEXT_LABEL_PX, GTextAlignmentRight);
   if (s_weather_layer) {
-    text_layer_set_background_color(s_weather_layer, GColorClear);
-    text_layer_set_text_color(s_weather_layer, GColorWhite);
-    text_layer_set_font(s_weather_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
-    text_layer_set_text_alignment(s_weather_layer, GTextAlignmentRight);
-    layer_add_child(window_layer, text_layer_get_layer(s_weather_layer));
+    layer_add_child(window_layer, s_weather_layer);
   }
 
   // Weather icon — left of center
@@ -50,7 +47,7 @@ void weather_display_module_update(void) {
 
   WeatherData *weather = weather_module_get_data();
   if (!weather || !weather->is_valid) {
-    text_layer_set_text(s_weather_layer, "");
+    ftext_layer_set_text(s_weather_layer, "");
     if (s_icon_layer) layer_set_hidden(bitmap_layer_get_layer(s_icon_layer), true);
     s_last_res_id = 0;
     s_last_temp = INT16_MIN;
@@ -62,7 +59,7 @@ void weather_display_module_update(void) {
   if (temp != s_last_temp) {
     s_last_temp = temp;
     snprintf(s_weather_buffer, sizeof(s_weather_buffer), "%d°", temp);
-    text_layer_set_text(s_weather_layer, s_weather_buffer);
+    ftext_layer_set_text(s_weather_layer, s_weather_buffer);
   }
 
   bool is_night = false;
@@ -104,7 +101,7 @@ void weather_display_module_update(void) {
 void weather_display_module_set_visible(bool visible) {
   s_visible = visible;
   if (s_weather_layer) {
-    layer_set_hidden(text_layer_get_layer(s_weather_layer), !visible);
+    layer_set_hidden(s_weather_layer, !visible);
   }
   if (s_icon_layer) {
     layer_set_hidden(bitmap_layer_get_layer(s_icon_layer), !visible);
@@ -113,7 +110,7 @@ void weather_display_module_set_visible(bool visible) {
 
 void weather_display_module_deinit(void) {
   if (s_weather_layer) {
-    text_layer_destroy(s_weather_layer);
+    ftext_layer_destroy(s_weather_layer);
     s_weather_layer = NULL;
   }
   if (s_icon_layer) {

@@ -1,6 +1,7 @@
 #include "bottom_module.h"
+#include "../utilities/ftext.h"
 
-static TextLayer *s_date_layer = NULL;
+static Layer *s_date_layer = NULL;
 static BitmapLayer *s_walk_icon_layer = NULL;
 static GBitmap *s_walk_icon_bitmap = NULL;
 static DateFormatType s_current_format = DATE_FORMAT_MONTH_DAY;
@@ -9,13 +10,9 @@ void bottom_module_init(Window *window, GRect bounds, int text_y_offset, uint32_
   Layer *window_layer = window_get_root_layer(window);
   
   // Create text layer
-  s_date_layer = text_layer_create(GRect(0, bounds.size.h / 2 + text_y_offset, bounds.size.w, 24));
+  s_date_layer = ftext_layer_create(GRect(0, bounds.size.h / 2 + text_y_offset, bounds.size.w, 24), FTEXT_LABEL_PX, GTextAlignmentCenter);
   if (s_date_layer) {
-    text_layer_set_background_color(s_date_layer, GColorClear);
-    text_layer_set_text_color(s_date_layer, GColorWhite);
-    text_layer_set_font(s_date_layer, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD));
-    text_layer_set_text_alignment(s_date_layer, GTextAlignmentCenter);
-    layer_add_child(window_layer, text_layer_get_layer(s_date_layer));
+    layer_add_child(window_layer, s_date_layer);
   }
   
   // Create walking icon layer (initially hidden)
@@ -34,7 +31,7 @@ void bottom_module_update(struct tm *tick_time, DateFormatType format, int step_
   
   static char buffer[20];
   format_date_string(buffer, sizeof(buffer), tick_time, format, step_count, distance_walked, use_miles, heart_rate);
-  text_layer_set_text(s_date_layer, buffer);
+  ftext_layer_set_text(s_date_layer, buffer);
   
   // Show walking icon for step count or distance format
   bool show_icon = (format == DATE_FORMAT_STEP_COUNT);
@@ -47,7 +44,7 @@ void bottom_module_update(struct tm *tick_time, DateFormatType format, int step_
 
 void bottom_module_deinit(void) {
   if (s_date_layer) {
-    text_layer_destroy(s_date_layer);
+    ftext_layer_destroy(s_date_layer);
     s_date_layer = NULL;
   }
   

@@ -1,4 +1,5 @@
 #include "outer_ring_module.h"
+#include "../utilities/ftext.h"
 
 #define TICKER_RADIAL_DEPTH 25
 #define TICKER_TIP_SIZE 6
@@ -23,23 +24,15 @@ void outer_ring_draw_numbers(GContext *ctx, GRect bounds) {
   int inner_radius = outer_radius - 26;
 
   int num_radius = (outer_radius + inner_radius) / 2;
-  GFont font = fonts_get_system_font(FONT_KEY_LECO_20_BOLD_NUMBERS);
-  const char *numbers[] = { "12", "3", "6", "9" };
-  const int angles[] = { 0, 90, 180, 270 };
+  const char *const numbers[] = { "12", "3", "6", "9" };
+  GPoint at[4];
 
   for (int i = 0; i < 4; i++) {
-    int32_t trig_angle = DEG_TO_TRIGANGLE(angles[i]);
-    int nx = screen_center.x + (int16_t)((sin_lookup(trig_angle) * num_radius) / TRIG_MAX_RATIO);
-    int ny = screen_center.y - (int16_t)((cos_lookup(trig_angle) * num_radius) / TRIG_MAX_RATIO);
-    GSize text_size = graphics_text_layout_get_content_size(
-        numbers[i], font, GRect(0, 0, 24, 20),
-        GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter);
-    GRect text_rect = GRect(nx - text_size.w / 2, ny - text_size.h / 2 - 2,
-                            text_size.w, text_size.h);
-    graphics_context_set_text_color(ctx, GColorWhite);
-    graphics_draw_text(ctx, numbers[i], font, text_rect,
-                       GTextOverflowModeTrailingEllipsis, GTextAlignmentCenter, NULL);
+    int32_t trig_angle = DEG_TO_TRIGANGLE(90 * i);
+    at[i] = GPoint(screen_center.x + (int16_t)((sin_lookup(trig_angle) * num_radius) / TRIG_MAX_RATIO),
+                   screen_center.y - (int16_t)((cos_lookup(trig_angle) * num_radius) / TRIG_MAX_RATIO));
   }
+  ftext_draw_n(ctx, numbers, at, 4, 13, GTextAlignmentCenter, GColorWhite);
 }
 
 void outer_ring_draw_tickers(GContext *ctx, GRect bounds, int hour, int minute, int second, bool show_seconds) {

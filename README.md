@@ -117,7 +117,25 @@ constellation/
 
 Shared modules use parameterized `init()` functions — layout-specific values (Y offsets, resource IDs) are passed by each edition's `constellation.c`. This keeps a single source of truth while allowing different layouts per edition.
 
-Settings UI uses [@rebble/clay](https://github.com/nickswalker/clay) with per-edition `config.json` and `custom-clay.js` files.
+### Settings page
+
+A custom page styled after Starfield's menus, shipped inside the app: no hosting, no network. Both editions share `shared/src/pkjs` (linked in as each edition's `src/pkjs` by `setup.sh`); the edition is read from the message keys it was built with.
+
+- `settings.js`: defaults, allowed values and the AppMessage per edition. Reads the old Clay settings once after an upgrade.
+- `config.html` + `config.js`: the page, with a live preview of the watchface. `shared/scripts/inline-config.mjs` inlines them, the web fonts and the emblem PNGs into `page.js` (each edition's `npm run build` runs it).
+- To work on the page in a browser, serve `shared/` and open `src/pkjs/config.html?edition=standard&platform=emery` (or `chronomark` / `gabbro`).
+
+```bash
+npm test   # rebuilds page.js and checks the settings sent to the watch
+```
+
+### Font
+
+All text is drawn with [pebble-fctx](https://github.com/jrmobley/pebble-fctx) in [Oxanium](https://github.com/sevmeyer/oxanium) SemiBold (SIL OFL), a free squared sci-fi face in the spirit of Starfield's NB Architekt. The font generator adds a slashed zero. `shared/src/c/utilities/ftext.c` wraps it (Aplite falls back to system fonts). The compiled font is `shared/resources/fonts/oxanium.ffont`; to rebuild it after changing the TTF or the glyph list:
+
+```bash
+npm install && npm run font
+```
 
 ## Configuration
 

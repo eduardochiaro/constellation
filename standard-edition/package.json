@@ -1,7 +1,7 @@
 {
   "name": "constellation",
   "author": "Eduardo Chiaro",
-  "version": "2.7.0",
+  "version": "2.8.0",
   "keywords": [
     "pebble-watchface",
     "pebble",
@@ -10,7 +10,7 @@
   ],
   "private": true,
   "scripts": {
-    "build": "pebble build",
+    "build": "node ../shared/scripts/inline-config.mjs && pebble build",
     "clean": "pebble clean",
     "emulator": "npm run clean && npm run build && pebble install --emulator ",
     "phone": "npm run clean && npm run build && pebble install --phone",
@@ -19,14 +19,23 @@
     "tap": "pebble emu-tap --direction y+ --emulator"
   },
   "dependencies": {
-    "@rebble/clay": "^1.0.8"
+    "pebble-fctx": "^1.6.5"
   },
   "pebble": {
     "displayName": "Constellation - Standard Edition",
     "uuid": "acdce9c9-bc53-4761-97a7-dcb6e25c6641",
     "sdkVersion": "3",
     "enableMultiJS": true,
-    "capabilities": [ "health" ],
+    "capabilities": [
+      "health",
+      "location",
+      "configurable"
+    ],
+    "usesPermissions": [
+      { "name": "Health", "reason": "Step tracker, distance walked and heart rate" },
+      { "name": "Location", "reason": "Weather, sunrise and sunset where you are" },
+      { "name": "Internet", "parameters": { "domains": ["api.open-meteo.com"] }, "reason": "Weather, sunrise and sunset from Open-Meteo" }
+    ],
     "targetPlatforms": [
       "aplite",
       "basalt",
@@ -232,6 +241,11 @@
           "name": "MENU_ICON",
           "file": "menu_icon.png",
           "menuIcon": true
+        },
+        {
+          "type": "raw",
+          "name": "FONT",
+          "file": "fonts/oxanium.ffont"
         }
       ]
     }
